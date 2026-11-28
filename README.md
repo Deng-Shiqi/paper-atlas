@@ -46,3 +46,11 @@ npm run build
 - 阅读导读时保留原文公式与原版入口，参考 [PDFMathTranslate](https://github.com/PDFMathTranslate/PDFMathTranslate) 的双语对照思路。当前版本未集成 PDF 全文翻译。
 - 从解读回到可核对的证据，参考 [PaperQA](https://github.com/Future-House/paper-qa) 的带引用回答设计。当前版本使用预生成导读、自测和原文定位。
 - 用种子论文探索有方向的邻接关系，参考 [Local Citation Network](https://github.com/LocalCitationNetwork/LocalCitationNetwork.github.io)。此实现使用本地书目数据。
+
+## 精读、问答与笔记
+
+从图谱导航的「精读」或书架卡片进入，按章节和段落阅读。启用「中英对照」后点击「翻译本段」调用自己的模型，原文和中文译文并排显示。API 设置填写兼容 Chat Completions 的 Base URL（例如服务商提供的、以 /v1 结尾的地址）、模型名和密钥。本地免密模型可以留空密钥。远端服务使用 HTTPS，本地模型可使用 localhost 的 HTTP 地址。
+
+段落问答将当前段落、选区及最多三段关键词匹配的相关原文发送到配置的服务。回答下的编号可返回所提供的段落。勾选问题或解答后可摘入笔记，也可以在正文、译文、问题或答案中划选一部分文字，补充心得后保存。书架中的「书架笔记」按论文、章节和段落顺序展示摘录，可编辑心得和返回原文。笔记存储于本地书架目录中的 SQLite 数据库。问答历史和译文在本次精读页面内保留，需要长期保存的内容可加入笔记。API 密钥仅在内存中保留。
+
+精读的批注摘录与章节组织参考 [Zotero Reader](https://github.com/zotero/reader) 和 [Zotero Better Notes](https://github.com/windingwind/zotero-better-notes)，回答附原文片段参考 [PaperQA](https://github.com/Future-House/paper-qa)，双语对照参考 [PDFMathTranslate](https://github.com/PDFMathTranslate/PDFMathTranslate)。

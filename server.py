@@ -13,6 +13,7 @@ from urllib.request import Request, urlopen
 
 from library import DATA, catalogue, write_json
 from reader.pdf import extract_pdf
+from reader.study import complete, notes
 
 ROOT = Path(__file__).resolve().parent
 STORE = Path(os.environ.get("ATLAS_LIBRARY", ROOT / ".atlas-library")).resolve()
@@ -49,7 +50,7 @@ class Handler(SimpleHTTPRequestHandler):
     def translate_path(self,path):
         base = Path(super().translate_path(path))
         parts = base.relative_to(ROOT/"dist").parts
-        if parts[:1] == ("data",):
+        if parts[:1] == ("data",) and (parts[1:2] in (("papers",), ("originals",)) or parts[1:] == ("index.json",)):
             local = STORE.joinpath(*parts[1:])
             if local.is_file():
                 return str(local)
@@ -73,13 +74,22 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
-        if self.path != "/api/analyze":
+        if self.path not in ("/api/analyze", "/api/notes", "/api/model"):
             return self.reply(404,{"error":"未知接口"})
         origin = self.headers.get("Origin")
         if origin and urlsplit(origin).netloc != self.headers.get("Host"):
             return self.reply(403,{"error":"请从本机阅读器提交"})
         try:
             length = int(self.headers.get("Content-Length",0))
+            if self.path in ("/api/notes", "/api/model"):
+                if (self.headers.get_content_type() != "application/json" or not 0 < length <= 512000
+                    or urlsplit("//"+self.headers.get("Host","")).hostname not in {"localhost","127.0.0.1","::1"}):
+                    return self.reply(400,{"error":"请通过本机服务提交 JSON 请求"})
+                data = json.loads(self.rfile.read(length))
+                if not isinstance(data,dict):
+                    raise ValueError("请求格式不正确")
+                result = notes(STORE,data) if self.path == "/api/notes" else complete(data)
+                return self.reply(200,result)
             if not 0 < length <= LIMIT:
                 raise ValueError("请选择不超过 40 MB 的 PDF，或输入论文链接。")
             media = self.headers.get_content_type()

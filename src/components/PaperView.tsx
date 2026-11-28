@@ -14,6 +14,7 @@ import { NodeDetail } from "./NodeDetail";
 import { ReadingPathPanel } from "./ReadingPathPanel";
 
 import { SourceViewer } from "./SourceViewer";
+import { CloseReading } from "./CloseReading";
 import { SectionFlow } from "./SectionFlow";
 import { SymbolPanel } from "./SymbolPanel";
 
@@ -55,7 +56,7 @@ function withFloatNumbers(report: Report): Report["labels"] {
 
 const TABS: Tab[] = ["guide", "detail", "path", "symbols"];
 
-export function PaperView({ report, initialNode, initialTab }: { report: Report; initialNode?: string | null; initialTab?: string }) {
+export function PaperView({ report, paperId, initialNode, initialTab }: { report: Report; paperId:string; initialNode?: string | null; initialTab?: string }) {
   const index = useMemo(() => buildIndex(report), [report]);
   const renderCtx = useMemo<RenderCtx>(
     () => ({
@@ -75,9 +76,9 @@ export function PaperView({ report, initialNode, initialTab }: { report: Report;
   const [focusToken, setFocusToken] = useState(0);
   const [focusSet, setFocusSet] = useState<string[] | null>(null);
   const [source, setSource] = useState<Loc | null>(null);
-  const [leftView, setLeftView] = useState<"graph" | "mindmap" | "flow">(() => {
+  const [leftView, setLeftView] = useState<"graph" | "mindmap" | "flow" | "study">(() => {
     const view = new URLSearchParams(location.hash.split("?")[1]).get("view");
-    return view === "mindmap" || view === "flow" ? view : "graph";
+    return view === "mindmap" || view === "flow" || view === "study" ? view : "graph";
   });
   const [figureId, setFigureId] = useState<string | null>(null);
   const mindItems = useMemo(
@@ -156,8 +157,8 @@ export function PaperView({ report, initialNode, initialTab }: { report: Report;
 
   return (
     <PaperContext.Provider value={ctx}>
-      <div className="paper-view">
-        <div className="left-pane">
+      <div className={leftView==="study"?"study-shell":"paper-view"}>
+        <div className={leftView==="study"?"study-navigation":"left-pane"}>
           <div className="view-switch" role="tablist">
             <button className={leftView === "graph" ? "on" : ""} onClick={() => setLeftView("graph")}>
               <GitBranch size={14} /> 全文依赖图
@@ -166,14 +167,15 @@ export function PaperView({ report, initialNode, initialTab }: { report: Report;
               <Network size={14} /> 思维导图
             </button>
             <button className={leftView === "flow" ? "on" : ""} onClick={() => setLeftView("flow")}><Route size={14}/> 全文流程图</button>
+            <button className={leftView==="study"?"on":""} onClick={()=>setLeftView("study")}><FileText size={14}/> 精读</button>
           </div>
           {leftView === "graph" ? (
             <GraphPanel filters={filters} setFilters={setFilters} selected={selected} path={graphPath} focusToken={focusToken} focusSet={focusSet} />
-          ) : leftView === "flow" ? <SectionFlow/> : (
+          ) : leftView === "study" ? null : leftView === "flow" ? <SectionFlow/> : (
             <MindMap items={mindItems} generated={!!report.guide?.mindmap?.length} />
           )}
         </div>
-        <aside className="side-panel">
+        {leftView==="study" ? <CloseReading paperId={paperId}/> : <aside className="side-panel">
           <nav className="tabs">
             {(
               [
@@ -208,7 +210,7 @@ export function PaperView({ report, initialNode, initialTab }: { report: Report;
             ) : null}
             {tab === "symbols" ? <SymbolPanel /> : null}
           </div>
-        </aside>
+        </aside>}
         {source ? <SourceViewer loc={source} onClose={() => setSource(null)} /> : null}
         {figureId && (report.figures ?? []).some((f) => f.id === figureId) ? (
           <FigureModal fig={(report.figures ?? []).find((f) => f.id === figureId)!} onClose={() => setFigureId(null)} />

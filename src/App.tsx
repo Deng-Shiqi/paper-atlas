@@ -19,7 +19,7 @@ function LibraryHome({papers}: {papers: Paper[]}) {
       <div className="books">{matches.map((p,i) => <article key={p.id} className="book">
         <div className={"binding binding-"+(i%4)} aria-hidden="true"><BookOpen size={20}/></div>
         <div><h3><a href={"#/paper/"+p.id}>{cleanTitle(p.title)}</a></h3><p>{p.authors.join(" · ")}</p>
-        <div className="book-actions"><a href={"#/paper/"+p.id+"?view=mindmap"}>思维导图</a><a href={"#/paper/"+p.id}>全文依赖图</a><a href={"#/paper/"+p.id+"?view=flow"}>全文流程图</a>{p.id.startsWith("pdf-") && <a href={"data/originals/"+p.id+".pdf"} target="_blank" rel="noreferrer">原版 PDF ↗</a>}{!p.id.startsWith("pdf-") && p.arxiv && <a href={"https://arxiv.org/pdf/"+encodeURIComponent(p.arxiv)} target="_blank" rel="noreferrer">原版 PDF ↗</a>}</div></div>
+        <div className="book-actions"><a href={"#/paper/"+p.id+"?view=mindmap"}>思维导图</a><a href={"#/paper/"+p.id}>全文依赖图</a><a href={"#/paper/"+p.id+"?view=flow"}>全文流程图</a><a href={"#/paper/"+p.id+"?view=study"}>精读</a><a href={"#/paper/"+p.id+"?view=study&notes=1"}>书架笔记</a>{p.id.startsWith("pdf-") && <a href={"data/originals/"+p.id+".pdf"} target="_blank" rel="noreferrer">原版 PDF ↗</a>}{!p.id.startsWith("pdf-") && p.arxiv && <a href={"https://arxiv.org/pdf/"+encodeURIComponent(p.arxiv)} target="_blank" rel="noreferrer">原版 PDF ↗</a>}</div></div>
       </article>)}</div>{!matches.length && <p>没有匹配的论文。</p>}
     </section>
   </div>;
@@ -35,7 +35,7 @@ function Reader({paper, query}: {paper:Paper; query:URLSearchParams}) {
   },[paper.file]);
   if(error) return <p className="loading" role="alert">{error}</p>;
   if(!report) return <p className="loading">正在打开论文…</p>;
-  return <PaperView report={report} initialNode={query.get("node")} initialTab={query.get("tab")??undefined}/>;
+  return <PaperView report={report} paperId={paper.id} initialNode={query.get("node")} initialTab={query.get("tab")??undefined}/>;
 }
 
 export default function App() {
