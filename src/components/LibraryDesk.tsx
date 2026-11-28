@@ -26,6 +26,7 @@ function PaperDesk({paper}:{paper:Paper}) {
       <div className="desk-cover-head"><span><BookOpen size={19}/> 阅读桌</span>{paper.arxiv&&<a href={"https://arxiv.org/abs/"+paper.arxiv} target="_blank" rel="noreferrer">arXiv · {paper.arxiv}</a>}</div>
       <h1>{cleanTitle(paper.title)}</h1><p className="desk-authors">{paper.authors.join(" · ")}</p>
       <div className="desk-cover-foot"><a className="desk-primary" href={route+"?view=study"}><BookOpen size={16}/>{page?`继续读第 ${page} 页`:"开始精读"}</a>{pdf&&<a href={pdf} target="_blank" rel="noreferrer">原版 PDF ↗</a>}</div>
+      <div className="paper-stack" aria-hidden="true">{Array.from({length:14},(_,i)=><i key={i} style={{transform:`rotate(${-31+i*2.7}deg)`}}/>)}</div>
     </section>
     <div className="desk-shortcuts">
       <section className="desk-views"><h2>阅读视图</h2>{views.map(({Icon,label,query})=>
@@ -46,9 +47,9 @@ export function LibraryDesk({papers}:{papers:Paper[]}) {
       {selected&&<PaperDesk key={selected.id} paper={selected}/>}
       <section className="desk-list"><header><h2>我的书架</h2><small>{matches.length} 篇论文</small></header>
       {!matches.length&&<p>{papers.length?"没有找到匹配的论文。":"书架为空，从「添加论文」开始。"}</p>}
-      {matches.map(p=>{const page=lastPage(p.id);const active=p.id===selected?.id;
+      {matches.map((p,i)=>{const page=lastPage(p.id);const active=p.id===selected?.id;
         return <article className={"desk-row"+(active?" selected":"")} key={p.id}>
-          <button onClick={()=>setChosen(p.id)} aria-pressed={active}><span className="desk-icon"><FileText size={20}/></span><span><strong>{cleanTitle(p.title)}</strong><small>{p.authors.join(" · ")}</small></span></button>
+          <button onClick={()=>setChosen(p.id)} aria-pressed={active}><span className={"desk-icon tone-"+i%4}><FileText size={20}/></span><span><strong>{cleanTitle(p.title)}</strong><small>{p.authors.join(" · ")}</small></span></button>
           {page&&<a className="desk-resume" href={"#/paper/"+p.id+"?view=study"}>继续读第 {page} 页</a>}
         </article>;
       })}</section>
