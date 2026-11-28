@@ -1,0 +1,48 @@
+# Paper Atlas · 论文阅读室
+
+独立的本地论文阅读产品。书架内置四篇带导读的论文，包括 *Attention Is All You Need* 和三篇量子电路合成论文。点击文章标题进入阅读器，也可以从书架直接打开指定视图。
+
+## 本地启动
+
+首次启动需要 Node.js 22.12 或更新版本、npm、Python 3.13 或更新版本，以及 uv。在项目目录执行：
+
+```sh
+npm ci
+npm run build
+uv run python server.py
+```
+
+打开 http://127.0.0.1:4178 。日常使用只需最后一条命令。前端开发时可另开终端执行 `npm run dev`，开发服务器将数据和分析请求转发到 4178。
+
+## 实时添加论文
+
+首页点击「添加论文」，上传文字版 PDF，或输入 arXiv 摘要页、PDF 链接或编号。服务即时提取正文、章节和可识别的编号书目，生成阅读视图并加入本地引用网络。识别不到章节时会按页建立大纲。单篇上限为 40 MB、500 页；扫描件需先 OCR。链接下载需要联网，上传 PDF 可离线分析。原始 PDF 可从书架重新打开。
+
+分析接口为 `POST /api/analyze`。上传时使用 `Content-Type: application/pdf` 和二进制正文；链接模式使用 JSON `{"link":"https://arxiv.org/abs/1706.03762"}`。成功返回报告 ID。原件与报告保存在忽略提交的 `.atlas-library/`，重启后保留。可设置环境变量 `ATLAS_LIBRARY` 指定个人数据目录。此版本使用本地文本解析，识别结果取决于 PDF 的文字层及排版。
+
+## 阅读视图
+
+- 思维导图显示导读提取的概念层级。点击带链接的条目可查看章节、论断或图表。没有预生成导读时从章节和关键条目建立大纲。
+- 全文流程图按作者的章节顺序展示全文，有中文导读的章节可与原文行号对照。全文依赖图则按前置关系连接定义、结果、证明及图表，使用图例区分明确引用、推断和符号依赖。
+- 选中图中的条目可查看陈述、证据和符号，并设为阅读目标。阅读路径展示达到目标所需的前置条目。
+- 首页引用网络以一篇馆藏论文为中心，分别展示参考文献和书架内引用它的论文。箭头从引用方指向被引方。点击节点查看原始书目，绿色节点可以打开馆内论文。网络按每组五个邻居浏览。馆内匹配使用 arXiv 编号或标准化完整标题，并跳过有歧义的匹配。覆盖范围取决于已导入论文的参考文献。
+
+## 从命令行导入 LaTeX 工程
+
+在项目目录中，用 Python 3.13 或更新版本和 uv 运行以下命令。参数是含主 .tex 文件的本地工程目录，可包含子文件和参考文献。可选参数 `--arxiv 1212.0506` 用于馆内匹配。
+
+```sh
+uv run python library.py "/path/to/latex-project"
+npm run build
+```
+
+导入会提取章节、公式、符号、证明、引文和源文件位置，书架会随之更新。更新后重启分析服务以重建合并书架。新导入论文使用结构化大纲；内置论文附带原项目已生成的中文导读。PDF 链接打开 arXiv 原版，网页入口另支持 PDF 与 arXiv。
+
+## 原项目拆分与产品参考
+
+从用户提供的本地 Paper Checkup 源码提取了 reader/latex、reader/analysis 里的结构解析、引文、符号和依赖构建逻辑，保留了前端的 MindMap、GraphPanel、ReadingPathPanel、SourceViewer、FigureView 与数学排版组件。新写的书架、章节流程和引文目录共用同一份论文报告。运行时不需要原项目目录、审稿服务或模型密钥。
+
+- 阅读时查看符号定义与上下文，参考 [ScholarPhi](https://github.com/allenai/scholarphi)。
+- 阅读导读时保留原文公式与原版入口，参考 [PDFMathTranslate](https://github.com/PDFMathTranslate/PDFMathTranslate) 的双语对照思路。当前版本未集成 PDF 全文翻译。
+- 从解读回到可核对的证据，参考 [PaperQA](https://github.com/Future-House/paper-qa) 的带引用回答设计。当前版本使用预生成导读、自测和原文定位。
+- 用种子论文探索有方向的邻接关系，参考 [Local Citation Network](https://github.com/LocalCitationNetwork/LocalCitationNetwork.github.io)。此实现使用本地书目数据。
