@@ -31,7 +31,7 @@ function PaperDesk({paper}:{paper:Paper}) {
     <div className="desk-shortcuts">
       <section className="desk-views"><h2>阅读视图</h2>{views.map(({Icon,label,query})=>
         <a key={label} href={route+query}><Icon size={17}/>{label}</a>)}</section>
-      <a className="desk-notebook" href={route+"?view=study&notes=1"}><NotebookPen size={25}/><h2>书架笔记</h2><span>查看摘录与心得</span></a>
+      <a className="desk-notebook" href={"#/notes?paper="+encodeURIComponent(paper.id)}><NotebookPen size={25}/><h2>书架笔记</h2><span>查看摘录与心得</span></a>
     </div>
     <section className="desk-stats"><h2>论文概览</h2><div>{[["章节",report?.sections.length],["参考文献",paper.refs.length],["符号",report?.symbols.length]].map(([name,value])=><div key={name}><small>{name}</small><strong>{value??"—"}</strong></div>)}</div></section>
   </>;

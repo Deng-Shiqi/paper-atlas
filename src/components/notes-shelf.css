@@ -1,0 +1,15 @@
+.library-nav{display:flex;align-items:center;gap:18px;margin-left:auto;white-space:nowrap}
+.desk-shell .library-nav{margin-left:0}.library-nav a{display:flex;align-items:center;gap:6px;padding:6px 0;color:#53646a;font-size:14px}.library-nav a[aria-current=page]{border-bottom:2px solid #92a9aa;color:#253a3e}
+.notes-workspace{max-width:1280px;margin:30px auto;color:#27363b}
+.notes-workspace>header,.paper-notes>header,.notes-layout aside h2{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.notes-workspace h1{font-size:30px;letter-spacing:-.04em;margin:0}.notes-workspace input,.paper-notes textarea{border:1px solid #c5d1d2;border-radius:8px;padding:9px 12px;background:white;font:inherit}
+.notes-layout{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,2.2fr);gap:28px;margin-top:20px;align-items:start}
+.notes-layout h2{font-size:19px;line-height:1.4;margin:0}.notes-layout aside h2{padding:10px 8px}.notes-layout small{font-size:13px;font-weight:400;color:#59696e}
+.notes-layout aside>a{display:block;border-top:1px solid #d0d9da;padding:12px 10px;color:inherit}.notes-layout aside>a strong,.notes-layout aside>a small{display:block}.notes-layout aside>a[aria-current=page]{background:#fff;border-radius:8px}
+.paper-notes{background:white;border-radius:16px;padding:clamp(18px,3vw,36px);min-width:0}.paper-notes header a{white-space:nowrap;color:#276658}.paper-notes h3{font-size:14px;color:#56706c;margin:24px 0 4px}
+.paper-notes .study-note{margin:0;padding:12px 0;border-top:1px solid #d8e0dc}
+.paper-notes blockquote{border-left:3px solid #9ab6ad;padding:6px 12px;margin:10px 0;color:#465854;background:#f6f8f7}
+.paper-notes blockquote,.paper-notes p{white-space:pre-wrap;overflow-wrap:anywhere}
+.paper-notes button{border:0;background:none;color:#386457;padding:4px 8px;cursor:pointer}.paper-notes textarea{display:block;width:100%;min-height:65px}
+@media(max-width:760px){.notes-layout{grid-template-columns:minmax(0,1fr);gap:16px}.notes-layout aside{max-height:36vh;overflow:auto}.notes-workspace>header{flex-wrap:wrap}.notes-workspace{margin:18px auto}.desk-shell .library-nav{margin-left:auto}.library-nav{gap:10px}}
+.note-tools{display:flex;align-items:center;gap:8px}.note-tools details{position:relative;margin-left:auto}.note-tools summary{cursor:pointer;list-style:none;font-weight:bold;padding:2px 9px;color:#506269}.note-tools details>div{position:absolute;z-index:2;right:0;display:flex;gap:4px;padding:5px;background:white;border:1px solid #cedad6;border-radius:8px;white-space:nowrap}

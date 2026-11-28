@@ -21,7 +21,7 @@ def field(data, key, limit):
 
 def notes(store, data):
     paper = field(data, "paper", 200)
-    if not paper:
+    if not paper and data.get("action") != "shelf":
         raise ValueError("缺少论文编号")
     with sqlite3.connect(store/"study.sqlite") as db:
         db.row_factory = sqlite3.Row
@@ -31,6 +31,9 @@ def notes(store, data):
         if "refs" not in {r[1] for r in db.execute("PRAGMA table_info(notes)")}:
             db.execute("ALTER TABLE notes ADD COLUMN refs TEXT DEFAULT '[]'")
         action = data.get("action")
+        if action == "shelf":
+            return [dict(dict(row), refs=json.loads(row["refs"]))
+                    for row in db.execute("SELECT * FROM notes ORDER BY rowid")]
         if action == "add":
             excerpt = field(data, "excerpt", 60000)
             comment = field(data, "comment", 30000)

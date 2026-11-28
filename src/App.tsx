@@ -1,6 +1,7 @@
-import { BookOpen, Library, Plus, Search } from "lucide-react";
+import { BookOpen, Library, NotebookPen, Plus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AddPaper } from "./components/AddPaper";
+import { NotesShelf } from "./components/NotesShelf";
 import { LibraryDesk } from "./components/LibraryDesk";
 import "./desk.css";
 import { PaperView } from "./components/PaperView";
@@ -39,11 +40,12 @@ export default function App() {
   return <div className={"app"+(paper?" app-paper":" desk-shell")}>
     <header className="topbar"><a className="atlas-brand" href="#/"><span><BookOpen size={20}/></span>Paper Atlas</a>
       {paper && <span className="topbar-title">{cleanTitle(paper.title)}</span>}
-      <a className="library-link" href="#/"><Library size={16}/> 我的书架</a>
-      {!id && path!=="#/add" && <div className="desk-bar">
+      <nav className="library-nav"><a href="#/" aria-current={!id && path!=="#/notes" && path!=="#/add"?"page":undefined}><Library size={16}/> 我的书架</a>
+        <a href="#/notes" aria-current={path==="#/notes"?"page":undefined}><NotebookPen size={16}/> 笔记书架</a></nav>
+      {!id && path!=="#/add" && path!=="#/notes" && <div className="desk-bar">
         <label><Search size={17}/><input aria-label="搜索书架" placeholder="搜索论文、作者或 arXiv 编号" value={search} onChange={e=>setSearch(e.target.value)}/></label>
         <a className="desk-add" href="#/add"><Plus size={19}/>添加论文</a>
       </div>}
-    </header><main className="main">{error ? <p className="loading" role="alert">{error}</p> : !papers ? <p className="loading">正在载入书架…</p> : path === "#/add" ? <AddPaper onAdded={async id=>{setPapers(await readData<Paper[]>("index.json"));location.hash="#/paper/"+id;}}/> : paper ? <Reader key={paper.id} paper={paper} query={new URLSearchParams(query)}/> : id ? <p className="loading">书架中没有这篇论文。 <a href="#/">返回书架</a></p> : <LibraryDesk papers={papers} query={search}/>}</main>
+    </header><main className="main">{error ? <p className="loading" role="alert">{error}</p> : !papers ? <p className="loading">正在载入书架…</p> : path === "#/notes" ? <NotesShelf papers={papers} preferred={new URLSearchParams(query).get("paper")}/> : path === "#/add" ? <AddPaper onAdded={async id=>{setPapers(await readData<Paper[]>("index.json"));location.hash="#/paper/"+id;}}/> : paper ? <Reader key={paper.id} paper={paper} query={new URLSearchParams(query)}/> : id ? <p className="loading">书架中没有这篇论文。 <a href="#/">返回书架</a></p> : <LibraryDesk papers={papers} query={search}/>}</main>
   </div>;
 }

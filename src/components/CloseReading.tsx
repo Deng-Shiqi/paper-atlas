@@ -1,3 +1,5 @@
+import { api, type Note } from "../lib/studyApi";
+import { NoteCard } from "./NoteCard";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { lastPage, rememberPage } from "../lib/readingPosition";
 import { evidence, passages, type Passage } from "../lib/passages";
@@ -10,18 +12,10 @@ import "./close-reading.css";
 const PdfSheet = lazy(()=>import("./PdfSheet"));
 interface PageSource {url:string; pages:string[]}
 
-interface Note {id:string; passage:string; kind:string; excerpt:string; comment:string; refs:string[]}
+
 interface Turn {id:string; question:string; answer:string; refs:Passage[]}
 interface Clip {kind:string; text:string; passage:string; refs?:string[]}
 const config = {base:sessionStorage.getItem("atlas.base")??"",model:sessionStorage.getItem("atlas.model")??"",key:""};
-
-async function api<T>(path:string, data:object):Promise<T> {
-  const res=await fetch("/api/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
-  if(!res.headers.get("content-type")?.includes("application/json")) throw new Error("请使用正在运行的 Paper Atlas 本机服务。");
-  const result=await res.json();
-  if(!res.ok) throw new Error(result.error??"请求失败");
-  return result;
-}
 
 function Settings({onDone}:{onDone:()=>void}) {
   const [draft,setDraft]=useState({...config});
@@ -48,23 +42,14 @@ function Answer({turn,onClip,onJump,capture}:{turn:Turn;onClip:(clip:Clip)=>void
   </article>;
 }
 
-function NoteCard({note,onJump,change}:{note:Note;onJump:(id:string)=>void;change:(action:string,values:object)=>Promise<boolean>}) {
-  const [editing,setEditing]=useState(false),[value,setValue]=useState(note.comment);
-  return <article className="study-note"><small>{note.kind}</small> <button onClick={()=>onJump(note.passage)}>{note.passage.startsWith("pdf-page-")?"回到第 "+note.passage.slice(9)+" 页":"回到段落"}</button>
-    {note.excerpt && <blockquote>{note.excerpt}</blockquote>}
-    {note.refs.length>0 && <div>问答原文 {note.refs.map((ref,i)=><button key={ref} onClick={()=>onJump(ref)}>[{i+1}]</button>)}</div>}
-    {editing ? <><textarea aria-label="修改心得" value={value} onChange={e=>setValue(e.target.value)}/><button onClick={async()=>{if(await change("edit",{id:note.id,comment:value}))setEditing(false);}}>保存修改</button></>
-      : <><p>{note.comment}</p><button onClick={()=>{setValue(note.comment);setEditing(true);}}>编辑心得</button></>}
-    <button onClick={()=>{if(window.confirm("删除这条笔记？")) void change("delete",{id:note.id});}}>删除</button>
-  </article>;
-}
-
 export function CloseReading({paperId}:{paperId:string}) {
   const {report}=usePaper();
   const original=useMemo(()=>passages(report),[report]);
   const [source,setSource]=useState<PageSource>();
   const [pageError,setPageError]=useState(""),[retry,setRetry]=useState(0);
-  const [textMode,setTextMode]=useState(false),[translateWith,setTranslateWith]=useState<"hjfy"|"api">("hjfy");
+  const [anchor]=useState(()=>new URLSearchParams(location.hash.split("?")[1]).get("anchor")??"");
+  const anchorIndex=original.findIndex(p=>p.id===anchor);
+  const [textMode,setTextMode]=useState(anchorIndex>=0),[translateWith,setTranslateWith]=useState<"hjfy"|"api">("hjfy");
   const [side,setSide]=useState(new URLSearchParams(location.hash.split("?")[1]).has("notes"));
   useEffect(()=>{
     let live=true;
@@ -79,8 +64,8 @@ export function CloseReading({paperId}:{paperId:string}) {
   const byPage=pages.length>0 && !textMode;
   const all=byPage?pages:original;
   const anchors=useMemo(()=>[...pages,...original],[pages,original]);
-  const [pdfIndex,setPdfIndex]=useState(()=> (lastPage(paperId) ?? 1)-1);
-  const [textIndex,setTextIndex]=useState(0);
+  const [pdfIndex,setPdfIndex]=useState(()=> /^pdf-page-[1-9]\d*$/.test(anchor)?Number(anchor.slice(9))-1:(lastPage(paperId) ?? 1)-1);
+  const [textIndex,setTextIndex]=useState(Math.max(0,anchorIndex));
   const index=byPage?Math.min(pdfIndex,pages.length-1):textIndex;
   const setIndex=byPage?setPdfIndex:setTextIndex;
   useEffect(()=>{
@@ -162,7 +147,7 @@ export function CloseReading({paperId}:{paperId:string}) {
         <button disabled={!question.trim()||!!busy} onClick={()=>model("ask")}>{busy==="ask"?"正在回答…":"发送问题"}</button>
         {currentTurns.map(turn=><Answer key={turn.id} turn={turn} onClip={startClip} capture={capture} onJump={jump}/>)}
         {clip && <button onClick={()=>setPane("notes")}>将选区加入笔记</button>}</>:<>
-        <h3>写笔记</h3>{clip && <blockquote>{clip.text}<br/><button onClick={()=>setClip(null)}>移除摘录</button></blockquote>}
+        <a href={"#/notes?paper="+encodeURIComponent(paperId)}>打开笔记书架</a><h3>写笔记</h3>{clip && <blockquote>{clip.text}<br/><button onClick={()=>setClip(null)}>移除摘录</button></blockquote>}
         <label>我的心得<textarea value={comment} maxLength={30000} onChange={e=>setComment(e.target.value)} placeholder="写下推导、疑问或自己的理解"/></label>
         <button disabled={saving||(!clip&&!comment.trim())} onClick={async()=>{if(await change("add",{passage:clip?.passage??p.id,kind:clip?.kind??"心得",excerpt:clip?.text??"",refs:clip?.refs??[],comment})){setClip(null);setComment("");}}}>保存到书架</button>
         {groups.map(([section,title])=>{const ids=new Set(anchors.filter(x=>x.section===section).map(x=>x.id));const rows=notes.filter(n=>ids.has(n.passage)).sort((a,b)=>anchors.findIndex(x=>x.id===a.passage)-anchors.findIndex(x=>x.id===b.passage));

@@ -62,3 +62,7 @@ npm run build
 两侧 PDF 均可用触控板或触屏双指连续缩放、平移，点击「复位」恢复初始宽度。译文获取参考 [HJFY 分屏阅读器](https://github.com/Infinity4B/zotero-hjfy-split-reader)，论文资源入口参考 [vibe-reader](https://github.com/XBsleepy/vibe-reader)。
 
 **用自己的 API 翻译整篇。** 在精读页打开「API 设置」填写模型信息，再选「中英对照 → 我的 API → 翻译全文」。应用依次读取原版 PDF 各页的文字层，较长的页分块调用模型；图像页缺少文字层时会计入跳过页数。完成一页即将译文按论文、页码和原文内容指纹保存在个人书架的 SQLite 数据库。可在翻译中翻页，也可以暂停；离开该翻译面板会停止排入新页，正在请求的页仍会保存。重新进入后可阅读已保存页，或点击「继续翻译全文」处理剩余页。模型额度和费用取决于自己的服务商。
+
+### 笔记书架
+
+从顶部「笔记书架」浏览全部馆藏及各篇笔记数，也可从首页选中论文的「书架笔记」直接打开该篇。搜索框同时检索题名、作者、摘录和心得。阅读区按来源位置展示笔记，保留问答证据链接；点击来源可回到 PDF 页或章节段落，点击「···」可编辑心得或删除笔记。此视图和精读侧栏共用本地书架的笔记数据库。按出处整理参考 [Zotero Better Notes](https://github.com/windingwind/zotero-better-notes)，检索批注并回到原位置参考 [Sioyek](https://github.com/ahrm/sioyek)。
