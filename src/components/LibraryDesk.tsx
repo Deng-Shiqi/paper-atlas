@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BookOpen, FileText, GitBranch, ListTree, Network, NotebookPen, Plus, Search } from "lucide-react";
+import { BookOpen, FileText, GitBranch, ListTree, Network, NotebookPen } from "lucide-react";
 import { lastPage } from "../lib/readingPosition";
 import { cleanTitle, type Paper } from "../lib/library";
 import { readData } from "../lib/api";
@@ -37,12 +37,11 @@ function PaperDesk({paper}:{paper:Paper}) {
   </>;
 }
 
-export function LibraryDesk({papers}:{papers:Paper[]}) {
-  const [query,setQuery]=useState(""),[chosen,setChosen]=useState("");
+export function LibraryDesk({papers,query}:{papers:Paper[];query:string}) {
+  const [chosen,setChosen]=useState("");
   const matches=papers.filter(p=>[p.title,...p.authors,p.arxiv].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   const selected=matches.find(p=>p.id===chosen)??matches.find(p=>lastPage(p.id))??matches[0];
   return <div className="desk">
-    <div className="desk-bar"><label><Search size={16}/><input aria-label="搜索书架" placeholder="搜索论文、作者或 arXiv 编号" value={query} onChange={e=>setQuery(e.target.value)}/></label><a className="desk-add" href="#/add"><Plus size={16}/>添加论文</a></div>
     <div className="desk-layout">
       {selected&&<PaperDesk key={selected.id} paper={selected}/>}
       <section className="desk-list"><header><h2>我的书架</h2><small>{matches.length} 篇论文</small></header>
