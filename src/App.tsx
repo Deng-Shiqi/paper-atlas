@@ -1,7 +1,7 @@
 import { BookOpen, Library, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AddPaper } from "./components/AddPaper";
-import { CitationNetwork } from "./components/CitationNetwork";
+import { lastPage } from "./lib/readingPosition";
 import { PaperView } from "./components/PaperView";
 import { readData } from "./lib/api";
 import { cleanTitle, type Paper } from "./lib/library";
@@ -13,14 +13,16 @@ function LibraryHome({papers}: {papers: Paper[]}) {
   const matches = papers.filter(p => [p.title,...p.authors,p.arxiv].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="library-home">
     <div className="library-heading"><h1>论文阅读室</h1><a className="btn-primary" href="#/add">＋ 添加论文</a></div>
-    <CitationNetwork papers={papers}/>
     <section className="shelf">
       <header><h2>我的书架 <small>{papers.length} 篇</small></h2><label className="search"><Search size={16}/><input aria-label="搜索书架" placeholder="搜索标题、作者或 arXiv 编号" value={query} onChange={e=>setQuery(e.target.value)}/></label></header>
-      <div className="books">{matches.map((p,i) => <article key={p.id} className="book">
+      <div className="books">{matches.map((p,i) => {
+        const page = lastPage(p.id);
+        const study = "#/paper/"+p.id+"?view=study";
+        return <article key={p.id} className="book">
         <div className={"binding binding-"+(i%4)} aria-hidden="true"><BookOpen size={20}/></div>
-        <div><h3><a href={"#/paper/"+p.id}>{cleanTitle(p.title)}</a></h3><p>{p.authors.join(" · ")}</p>
-        <div className="book-actions"><a href={"#/paper/"+p.id+"?view=mindmap"}>思维导图</a><a href={"#/paper/"+p.id}>全文依赖图</a><a href={"#/paper/"+p.id+"?view=flow"}>全文流程图</a><a href={"#/paper/"+p.id+"?view=study"}>精读</a><a href={"#/paper/"+p.id+"?view=study&notes=1"}>书架笔记</a>{p.id.startsWith("pdf-") && <a href={"data/originals/"+p.id+".pdf"} target="_blank" rel="noreferrer">原版 PDF ↗</a>}{!p.id.startsWith("pdf-") && p.arxiv && <a href={"https://arxiv.org/pdf/"+encodeURIComponent(p.arxiv)} target="_blank" rel="noreferrer">原版 PDF ↗</a>}</div></div>
-      </article>)}</div>{!matches.length && <p>没有匹配的论文。</p>}
+        <div><h3><a href={page ? study : "#/paper/"+p.id}>{cleanTitle(p.title)}</a></h3><p>{p.authors.join(" · ")}</p>
+        <div className="book-actions"><a href={study}>{page ? `继续读第 ${page} 页` : "精读"}</a><a href={"#/paper/"+p.id+"?view=mindmap"}>思维导图</a><a href={"#/paper/"+p.id}>全文依赖图</a><a href={"#/paper/"+p.id+"?view=flow"}>全文流程图</a><a href={"#/paper/"+p.id+"?view=study&notes=1"}>书架笔记</a>{p.id.startsWith("pdf-") && <a href={"data/originals/"+p.id+".pdf"} target="_blank" rel="noreferrer">原版 PDF ↗</a>}{!p.id.startsWith("pdf-") && p.arxiv && <a href={"https://arxiv.org/pdf/"+encodeURIComponent(p.arxiv)} target="_blank" rel="noreferrer">原版 PDF ↗</a>}</div></div>
+      </article>;})}</div>{!matches.length && <p>没有匹配的论文。</p>}
     </section>
   </div>;
 }

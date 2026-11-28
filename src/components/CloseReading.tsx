@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lastPage, rememberPage } from "../lib/readingPosition";
 import { evidence, passages, type Passage } from "../lib/passages";
 import { usePaper } from "./context";
 import { ApiTranslationPane } from "./ApiTranslationPane";
@@ -78,7 +79,14 @@ export function CloseReading({paperId}:{paperId:string}) {
   const byPage=pages.length>0 && !textMode;
   const all=byPage?pages:original;
   const anchors=useMemo(()=>[...pages,...original],[pages,original]);
-  const [index,setIndex]=useState(0),[bilingual,setBilingual]=useState(false),[settings,setSettings]=useState(false);
+  const [pdfIndex,setPdfIndex]=useState(()=> (lastPage(paperId) ?? 1)-1);
+  const [textIndex,setTextIndex]=useState(0);
+  const index=byPage?Math.min(pdfIndex,pages.length-1):textIndex;
+  const setIndex=byPage?setPdfIndex:setTextIndex;
+  useEffect(()=>{
+    if(byPage)rememberPage(paperId,index+1);
+  },[paperId,byPage,index]);
+  const [bilingual,setBilingual]=useState(false),[settings,setSettings]=useState(false);
   const [translations,setTranslations]=useState<Record<string,string>>({}),[turns,setTurns]=useState<Turn[]>([]);
   const [question,setQuestion]=useState(""),[notes,setNotes]=useState<Note[]>([]),[pane,setPane]=useState<"ask"|"notes">(
     new URLSearchParams(location.hash.split("?")[1]).has("notes")?"notes":"ask");
@@ -87,7 +95,7 @@ export function CloseReading({paperId}:{paperId:string}) {
   const p=all[index]??all[0];
   const groups=useMemo(()=>Array.from(new Map(anchors.map(x=>[x.section,x.title])).entries()),[anchors]);
   useEffect(()=>{let live=true;api<Note[]>("notes",{action:"list",paper:paperId}).then(n=>{if(live)setNotes(n);}).catch(e=>{if(live)setNotice(String(e));});return()=>{live=false;};},[paperId]);
-  function jump(id:string) {const n=pages.findIndex(x=>x.id===id);if(n>=0){setTextMode(false);setIndex(n);return;} const other=original.findIndex(x=>x.id===id);if(other>=0){setTextMode(true);setIndex(other);}}
+  function jump(id:string) {const n=pages.findIndex(x=>x.id===id);if(n>=0){setTextMode(false);setPdfIndex(n);return;} const other=original.findIndex(x=>x.id===id);if(other>=0){setTextMode(true);setTextIndex(other);}}
   function startClip(value:Clip) {setClip(value);setPane("notes");setSide(true);}
   function capture(el:HTMLElement,kind:string,refs?:string[]) {
     const selection=window.getSelection();
@@ -122,14 +130,14 @@ export function CloseReading({paperId}:{paperId:string}) {
   const currentTurns=turns.filter(t=>t.refs[0].id===p?.id);
   return <div className="study"><header className="study-head"><h2>{report.paper.title.replace(/\$/g,"")}</h2>
     <nav className="paper-resources" aria-label="论文外部资源">{aid && <>
-      <button onClick={()=>{setBilingual(true);setTextMode(false);if(!byPage)setIndex(0);setTranslateWith("hjfy");}}>幻觉翻译</button>
+      <button onClick={()=>{setBilingual(true);setTextMode(false);setTranslateWith("hjfy");}}>幻觉翻译</button>
       <a href={"https://www.alphaxiv.org/abs/"+aid} target="_blank" rel="noreferrer">alphaXiv ↗</a></>}
       <a href={"https://scholar.google.com/scholar_lookup?"+scholar} target="_blank" rel="noreferrer">Google Scholar ↗</a></nav></header>
     <div className="reader-tools"><button aria-pressed={bilingual} onClick={()=>setBilingual(!bilingual)}>中英对照</button>
       <button aria-pressed={side} onClick={()=>setSide(!side)}>问答与笔记 · {notes.length}</button>
       {clip&&clip.passage===p?.id&&<button onClick={()=>{setPane("notes");setSide(true);}}>摘录选区</button>}
       <button onClick={()=>setSettings(!settings)}>API 设置</button>
-      {pages.length>0 && <button onClick={()=>{setTextMode(!textMode);setIndex(0);}}>{byPage?"章节文本":"返回原版 PDF"}</button>}
+      {pages.length>0 && <button onClick={()=>setTextMode(!textMode)}>{byPage?"章节文本":"返回原版 PDF"}</button>}
     </div>
     {settings && <Settings onDone={()=>{setSettings(false);setNotice("API 设置已应用");}}/>}
     {!source&&!textMode&&!pageError ? <p role="status">正在打开原版 PDF… <button onClick={()=>setTextMode(true)}>先读章节文本</button></p> : <>
