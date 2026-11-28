@@ -2,6 +2,14 @@
 
 独立的本地论文阅读产品。书架内置四篇带导读的论文，包括 *Attention Is All You Need* 和三篇量子电路合成论文。首页提供书架搜索和添加论文。打开精读后，书架会在当前浏览器中按论文记录上次查看的原版 PDF 页码。在书架列表选中论文，阅读桌会显示其精读、图谱和笔记入口；点击「继续读第 N 页」可直接返回该页。
 
+## 项目展示
+
+读论文时，一个好问题常常散落在某页的空白处。Paper Atlas 把论文图谱、逐页中英对照和带出处的问答放在同一张阅读桌上。摘下原文，写下心得，就能带走一份随时翻回原页的笔记。
+
+[离线 HTML 演示](public/demo.html) · [项目说明 PDF](showcase/Paper-Atlas-项目说明.pdf) · [宣传展示图](showcase)
+
+HTML 文件下载后可直接用浏览器打开，也可在本机服务运行时访问 [/demo.html](http://127.0.0.1:4178/demo.html)。演示内置了三个原文片段及对应的译文和问答，可翻页、保存心得、下载 Markdown。
+
 ## 本地启动
 
 首次启动需要 Node.js 22.12 或更新版本、npm、Python 3.13 或更新版本，以及 uv。在项目目录执行：
@@ -42,14 +50,14 @@ npm run build
 从用户提供的本地 Paper Checkup 源码提取了 reader/latex、reader/analysis 里的结构解析、引文、符号和依赖构建逻辑，保留了前端的 MindMap、GraphPanel、ReadingPathPanel、SourceViewer、FigureView 与数学排版组件。新写的书架、章节流程和引文目录共用同一份论文报告。运行时不需要原项目目录、审稿服务或模型密钥。
 
 - 阅读时查看符号定义与上下文，参考 [ScholarPhi](https://github.com/allenai/scholarphi)。
-- 阅读导读时保留原文公式与原版入口，参考 [PDFMathTranslate](https://github.com/PDFMathTranslate/PDFMathTranslate) 的双语对照思路。当前版本未集成 PDF 全文翻译。
-- 从解读回到可核对的证据，参考 [PaperQA](https://github.com/Future-House/paper-qa) 的带引用回答设计。当前版本使用预生成导读、自测和原文定位。
+- 阅读导读时保留原文公式与原版入口，参考 [PDFMathTranslate](https://github.com/PDFMathTranslate/PDFMathTranslate) 的双语对照思路。逐页 API 翻译可继续处理整篇论文。
+- 从解读回到可核对的证据，参考 [PaperQA](https://github.com/Future-House/paper-qa) 的带引用回答设计。精读问答保留本次发送给模型的原文片段位置。
 
 ## 精读、问答与笔记
 
 从图谱导航的「精读」或书架卡片进入，按章节和段落阅读。启用「中英对照」后点击「翻译本段」调用自己的模型，原文和中文译文并排显示。API 设置填写兼容 Chat Completions 的 Base URL（例如服务商提供的、以 /v1 结尾的地址）、模型名和密钥。本地免密模型可以留空密钥。远端服务使用 HTTPS，本地模型可使用 localhost 的 HTTP 地址。
 
-段落问答将当前段落、选区及最多三段关键词匹配的相关原文发送到配置的服务。回答下的编号可返回所提供的段落。勾选问题或解答后可摘入笔记，也可以在正文、译文、问题或答案中划选一部分文字，补充心得后保存。书架中的「书架笔记」按论文、章节和段落顺序展示摘录，可编辑心得和返回原文。笔记存储于本地书架目录中的 SQLite 数据库。问答历史和译文在本次精读页面内保留，需要长期保存的内容可加入笔记。API 密钥仅在内存中保留。
+段落问答将当前段落、选区及最多三段关键词匹配的相关原文发送到配置的服务。回答下的编号可返回所提供的段落。勾选问题或解答后可摘入笔记，也可以在正文、译文、问题或答案中划选一部分文字，补充心得后保存。书架中的「书架笔记」按论文、章节和段落顺序展示摘录，可编辑心得和返回原文。笔记存储于本地书架目录中的 SQLite 数据库。问答历史和章节译文在本次精读页面内保留，需要长期保存的内容可加入笔记。原版 PDF 的逐页 API 译文会另行持久保存。API 密钥仅在内存中保留。
 
 精读的批注摘录与章节组织参考 [Zotero Reader](https://github.com/zotero/reader) 和 [Zotero Better Notes](https://github.com/windingwind/zotero-better-notes)，回答附原文片段参考 [PaperQA](https://github.com/Future-House/paper-qa)，双语对照参考 [PDFMathTranslate](https://github.com/PDFMathTranslate/PDFMathTranslate)。
 
