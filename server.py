@@ -14,6 +14,7 @@ from urllib.request import Request, urlopen
 from library import DATA, catalogue, write_json
 from reader.hjfy import translation
 from reader.pdf import extract_pdf
+from reader.page_translation import page_translation
 from reader.study import complete, notes
 
 ROOT = Path(__file__).resolve().parent
@@ -103,20 +104,23 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
-        if self.path not in ("/api/analyze", "/api/notes", "/api/model", "/api/pages", "/api/hjfy"):
+        if self.path not in ("/api/analyze", "/api/notes", "/api/model", "/api/pages", "/api/hjfy", "/api/page-translation"):
             return self.reply(404,{"error":"未知接口"})
         origin = self.headers.get("Origin")
         if origin and urlsplit(origin).netloc != self.headers.get("Host"):
             return self.reply(403,{"error":"请从本机阅读器提交"})
         try:
             length = int(self.headers.get("Content-Length",0))
-            if self.path in ("/api/notes", "/api/model", "/api/pages", "/api/hjfy"):
+            if self.path in ("/api/notes", "/api/model", "/api/pages", "/api/hjfy", "/api/page-translation"):
                 if (self.headers.get_content_type() != "application/json" or not 0 < length <= 512000
                     or urlsplit("//"+self.headers.get("Host","")).hostname not in {"localhost","127.0.0.1","::1"}):
                     return self.reply(400,{"error":"请通过本机服务提交 JSON 请求"})
                 data = json.loads(self.rfile.read(length))
                 if not isinstance(data,dict):
                     raise ValueError("请求格式不正确")
+                if self.path == "/api/page-translation":
+                    source = page_source(data.get("paper"))
+                    return self.reply(200,page_translation(STORE,data,source["pages"]))
                 if self.path == "/api/hjfy":
                     aid = data.get("arxiv")
                     if not isinstance(aid,str) or not ARXIV.fullmatch(aid):

@@ -77,10 +77,15 @@ def complete(data):
     try:
         with build_opener(NoRedirect()).open(request,timeout=100) as response:
             result = json.loads(response.read(2_000_000))
-        answer = result["choices"][0]["message"]["content"]
+        choice = result["choices"][0]
+        if data.get("task") == "translate" and choice.get("finish_reason") in {"length", "content_filter"}:
+            raise RuntimeError("模型未返回完整译文，请调整服务配置后继续。")
+        answer = choice["message"]["content"]
         if not isinstance(answer,str) or not answer.strip():
             raise ValueError()
         return answer
+    except RuntimeError as exc:
+        raise ValueError(str(exc)) from exc
     except HTTPError as exc:
         raise ValueError(f"模型服务返回 HTTP {exc.code}，请核对地址、密钥、模型及额度。") from exc
     except (URLError, OSError, ValueError, KeyError, IndexError, TypeError) as exc:

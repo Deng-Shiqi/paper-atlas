@@ -20,5 +20,5 @@ export function HjfyPane({aid,page}:{aid:string;page:number}) {
     <option disabled value="">超出译本页数</option>{Array.from({length:pdf.total},(_,i)=><option key={i} value={i+1}>{i+1} / {pdf.total}</option>)}</select></label>
     {pdf.preview&&<small>公开预览 · 前 {pdf.available} 页</small>}{offset!==0&&<button onClick={()=>setOffset(0)}>恢复同页码</button>}</div>
     {translated>=1&&translated<=pdf.available?<Suspense fallback={<p>正在绘制译文…</p>}><PdfSheet url={pdf.url} page={translated} label="幻觉译文 PDF"/></Suspense>:
-      <p>{pdf.preview&&translated>pdf.available?"本页超出幻觉翻译公开预览范围。可切换到「我的 API」翻译当前原文页。":"当前页超出译本范围，请校准译文页码。"}</p>}</>;
+      <p>{pdf.preview&&translated>pdf.available?"本页超出幻觉翻译公开预览范围。可切换到「我的 API」，翻译本页或全文。":"当前页超出译本范围，请校准译文页码。"}</p>}</>;
 }

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { evidence, passages, type Passage } from "../lib/passages";
 import { usePaper } from "./context";
+import { ApiTranslationPane } from "./ApiTranslationPane";
 import { HjfyPane } from "./HjfyPane";
 import { Latex } from "./Latex";
 import "./close-reading.css";
@@ -142,7 +143,7 @@ export function CloseReading({paperId}:{paperId:string}) {
         <div onMouseUp={e=>capture(e.currentTarget,"原文摘录")} onKeyUp={e=>capture(e.currentTarget,"原文摘录")}>
           {byPage&&source?<Suspense fallback={<p>正在绘制页面…</p>}><PdfSheet url={source.url} page={index+1}/></Suspense>:<Latex src={p.text}/>}</div></article>
         {bilingual && <article className="page-translation"><div className="translation-tabs">{byPage&&aid&&<button aria-pressed={hjfy} onClick={()=>setTranslateWith("hjfy")}>幻觉翻译</button>}<button aria-pressed={!hjfy} onClick={()=>setTranslateWith("api")}>我的 API</button></div>
-          {hjfy&&aid?<div onMouseUp={e=>capture(e.currentTarget,"幻觉译文摘录")} onKeyUp={e=>capture(e.currentTarget,"幻觉译文摘录")}><HjfyPane key={aid} aid={aid} page={index+1}/></div>:<><h3>中文译文 · {p.title}</h3>{translations[p.id]?<div onMouseUp={e=>capture(e.currentTarget,"译文摘录")} onKeyUp={e=>capture(e.currentTarget,"译文摘录")}><Latex src={translations[p.id]}/></div>:
+          {hjfy&&aid?<div onMouseUp={e=>capture(e.currentTarget,"幻觉译文摘录")} onKeyUp={e=>capture(e.currentTarget,"幻觉译文摘录")}><HjfyPane key={aid} aid={aid} page={index+1}/></div>:byPage&&source?<ApiTranslationPane key={paperId} paper={paperId} page={index+1} pages={source.pages} config={config} configure={()=>{setSettings(true);setNotice("请先填写 API 地址和模型名称。");}} capture={capture}/>:<><h3>中文译文 · {p.title}</h3>{translations[p.id]?<div onMouseUp={e=>capture(e.currentTarget,"译文摘录")} onKeyUp={e=>capture(e.currentTarget,"译文摘录")}><Latex src={translations[p.id]}/></div>:
         <button disabled={!!busy||!p.text.trim()} onClick={()=>model("translate")}>{busy==="translate"?"翻译中…":byPage?"翻译本页":"翻译本段"}</button>}</>}</article>}</div>
       <footer>{p.source} · {p.title}</footer>
       {clip && <button onClick={()=>{setPane("notes");setSide(true);}}>用选区写笔记</button>}
