@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { evidence, passages, type Passage } from "../lib/passages";
 import { usePaper } from "./context";
 import { Latex } from "./Latex";
 import "./close-reading.css";
+
+const PdfSheet = lazy(()=>import("./PdfSheet"));
+interface PageSource {url:string; pages:string[]}
 
 interface Note {id:string; passage:string; kind:string; excerpt:string; comment:string; refs:string[]}
 interface Turn {id:string; question:string; answer:string; refs:Passage[]}
@@ -44,7 +47,7 @@ function Answer({turn,onClip,onJump,capture}:{turn:Turn;onClip:(clip:Clip)=>void
 
 function NoteCard({note,onJump,change}:{note:Note;onJump:(id:string)=>void;change:(action:string,values:object)=>Promise<boolean>}) {
   const [editing,setEditing]=useState(false),[value,setValue]=useState(note.comment);
-  return <article className="study-note"><small>{note.kind}</small> <button onClick={()=>onJump(note.passage)}>回到段落</button>
+  return <article className="study-note"><small>{note.kind}</small> <button onClick={()=>onJump(note.passage)}>{note.passage.startsWith("pdf-page-")?"回到第 "+note.passage.slice(9)+" 页":"回到段落"}</button>
     {note.excerpt && <blockquote>{note.excerpt}</blockquote>}
     {note.refs.length>0 && <div>问答原文 {note.refs.map((ref,i)=><button key={ref} onClick={()=>onJump(ref)}>[{i+1}]</button>)}</div>}
     {editing ? <><textarea aria-label="修改心得" value={value} onChange={e=>setValue(e.target.value)}/><button onClick={async()=>{if(await change("edit",{id:note.id,comment:value}))setEditing(false);}}>保存修改</button></>
@@ -55,18 +58,35 @@ function NoteCard({note,onJump,change}:{note:Note;onJump:(id:string)=>void;chang
 
 export function CloseReading({paperId}:{paperId:string}) {
   const {report}=usePaper();
-  const all=useMemo(()=>passages(report),[report]);
+  const original=useMemo(()=>passages(report),[report]);
+  const [source,setSource]=useState<PageSource>();
+  const [pageError,setPageError]=useState(""),[retry,setRetry]=useState(0);
+  const [textMode,setTextMode]=useState(false),[zoom,setZoom]=useState(1);
+  const [side,setSide]=useState(new URLSearchParams(location.hash.split("?")[1]).has("notes"));
+  useEffect(()=>{
+    let live=true;
+    setPageError("");
+    api<PageSource>("pages",{paper:paperId}).then(result=>{if(live)setSource(result);})
+      .catch(e=>{if(live)setPageError(String(e));});
+    return ()=>{live=false;};
+  },[paperId,retry]);
+  const pages=useMemo<Passage[]>(()=>source?.pages.map((text,i)=>({
+    id:"pdf-page-"+(i+1),section:"pdf-page-"+(i+1),title:"第 "+(i+1)+" 页",source:"原版 PDF",text
+  }))??[],[source]);
+  const byPage=pages.length>0 && !textMode;
+  const all=byPage?pages:original;
+  const anchors=useMemo(()=>[...pages,...original],[pages,original]);
   const [index,setIndex]=useState(0),[bilingual,setBilingual]=useState(false),[settings,setSettings]=useState(false);
   const [translations,setTranslations]=useState<Record<string,string>>({}),[turns,setTurns]=useState<Turn[]>([]);
   const [question,setQuestion]=useState(""),[notes,setNotes]=useState<Note[]>([]),[pane,setPane]=useState<"ask"|"notes">(
     new URLSearchParams(location.hash.split("?")[1]).has("notes")?"notes":"ask");
   const [clip,setClip]=useState<Clip|null>(null),[comment,setComment]=useState(""),[busy,setBusy]=useState(""),[notice,setNotice]=useState("");
   const [saving,setSaving]=useState(false);
-  const p=all[index];
-  const groups=useMemo(()=>Array.from(new Map(all.map(x=>[x.section,x.title])).entries()),[all]);
+  const p=all[index]??all[0];
+  const groups=useMemo(()=>Array.from(new Map(anchors.map(x=>[x.section,x.title])).entries()),[anchors]);
   useEffect(()=>{let live=true;api<Note[]>("notes",{action:"list",paper:paperId}).then(n=>{if(live)setNotes(n);}).catch(e=>{if(live)setNotice(String(e));});return()=>{live=false;};},[paperId]);
-  function jump(id:string) {const n=all.findIndex(x=>x.id===id);if(n>=0)setIndex(n);}
-  function startClip(value:Clip) {setClip(value);setPane("notes");}
+  function jump(id:string) {const n=pages.findIndex(x=>x.id===id);if(n>=0){setTextMode(false);setIndex(n);return;} const other=original.findIndex(x=>x.id===id);if(other>=0){setTextMode(true);setIndex(other);}}
+  function startClip(value:Clip) {setClip(value);setPane("notes");setSide(true);}
   function capture(el:HTMLElement,kind:string,refs?:string[]) {
     const selection=window.getSelection();
     if(!selection?.rangeCount || !el.contains(selection.getRangeAt(0).commonAncestorContainer))return;
@@ -92,22 +112,40 @@ export function CloseReading({paperId}:{paperId:string}) {
       else {setTurns(t=>[...t,{id:crypto.randomUUID(),question:query,answer,refs}]);setQuestion("");}
     } catch(e){setNotice(String(e));} finally{setBusy("");}
   }
-  if(!p)return <p>这份报告没有可用正文。</p>;
-  const currentTurns=turns.filter(t=>t.refs[0].id===p.id);
-  return <div className="study"><header className="study-head"><div><small>精读工作台</small><h2>{p.title}</h2></div>
-    <div><label><input type="checkbox" checked={bilingual} onChange={e=>setBilingual(e.target.checked)}/> 中英对照</label> <button onClick={()=>setSettings(!settings)}>API 设置</button></div></header>
+  const stamp=source?.pages[0]?.match(/\barXiv:\s*((?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?\/\d{7})(?:v\d+)?)\s*\[/i);
+  const aid=report.paper.arxiv_id || stamp?.[1];
+  const scholar=new URLSearchParams({title:report.paper.title.replace(/\$/g,"")});
+  if(report.paper.authors[0])scholar.set("author",report.paper.authors[0]);
+  const currentTurns=turns.filter(t=>t.refs[0].id===p?.id);
+  return <div className="study"><header className="study-head"><h2>{report.paper.title.replace(/\$/g,"")}</h2>
+    <nav className="paper-resources" aria-label="论文外部资源">{aid && <>
+      <a href={"https://hjfy.top/arxiv/"+aid} target="_blank" rel="noreferrer">幻觉翻译 ↗</a>
+      <a href={"https://www.alphaxiv.org/abs/"+aid} target="_blank" rel="noreferrer">alphaXiv ↗</a></>}
+      <a href={"https://scholar.google.com/scholar_lookup?"+scholar} target="_blank" rel="noreferrer">Google Scholar ↗</a></nav></header>
+    <div className="reader-tools"><button aria-pressed={bilingual} onClick={()=>setBilingual(!bilingual)}>中英对照</button>
+      <button aria-pressed={side} onClick={()=>setSide(!side)}>问答与笔记 · {notes.length}</button>
+      {clip&&clip.passage===p?.id&&<button onClick={()=>{setPane("notes");setSide(true);}}>摘录选区</button>}
+      <button onClick={()=>setSettings(!settings)}>API 设置</button>
+      {pages.length>0 && <button onClick={()=>{setTextMode(!textMode);setIndex(0);}}>{byPage?"章节文本":"返回原版 PDF"}</button>}
+    </div>
     {settings && <Settings onDone={()=>{setSettings(false);setNotice("API 设置已应用");}}/>}
-    <div className="study-grid"><section className="study-text"><div className="study-controls">
-      <select aria-label="跳转章节" value={p.section} onChange={e=>setIndex(all.findIndex(x=>x.section===e.target.value))}>{groups.map(([id,title])=><option key={id} value={id}>{title}</option>)}</select>
-      <button disabled={!index} onClick={()=>setIndex(index-1)}>上一段</button><span>{index+1} / {all.length}</span><button disabled={index===all.length-1} onClick={()=>setIndex(index+1)}>下一段</button></div>
-      <div className={bilingual?"study-columns":"study-columns single"}><article><h3>原文</h3><div onMouseUp={e=>capture(e.currentTarget,"原文摘录")} onKeyUp={e=>capture(e.currentTarget,"原文摘录")}><Latex src={p.text}/></div></article>
-        {bilingual && <article><h3>中文译文</h3>{translations[p.id]?<div onMouseUp={e=>capture(e.currentTarget,"译文摘录")} onKeyUp={e=>capture(e.currentTarget,"译文摘录")}><Latex src={translations[p.id]}/></div>:
-        <button disabled={!!busy} onClick={()=>model("translate")}>{busy==="translate"?"翻译中…":"翻译本段"}</button>}</article>}</div>
+    {!source&&!textMode&&!pageError ? <p role="status">正在打开原版 PDF… <button onClick={()=>setTextMode(true)}>先读章节文本</button></p> : <>
+    {pageError && <p>{pageError} <button onClick={()=>setRetry(n=>n+1)}>重试加载原版</button></p>}
+    {p ? <div className={"study-grid"+(side?"":" reader-only")}><section className="study-text"><div className="study-controls">
+      <button disabled={!index} onClick={()=>setIndex(index-1)}>{byPage?"上一页":"上一段"}</button>
+      <select aria-label={byPage?"跳转页码":"跳转段落"} value={p.id} onChange={e=>jump(e.target.value)}>{all.map((x,i)=><option key={x.id} value={x.id}>{byPage?x.title+" / "+all.length:(i+1)+" · "+x.title}</option>)}</select>
+      <button disabled={index>=all.length-1} onClick={()=>setIndex(index+1)}>{byPage?"下一页":"下一段"}</button>
+      {byPage&&<select aria-label="页面缩放" value={zoom} onChange={e=>setZoom(Number(e.target.value))}><option value="1">适合宽度</option><option value="1.25">放大 125%</option><option value="1.5">放大 150%</option></select>}</div>
+      <div className={bilingual?"study-columns":"study-columns single"}><article>
+        <div onMouseUp={e=>capture(e.currentTarget,"原文摘录")} onKeyUp={e=>capture(e.currentTarget,"原文摘录")}>
+          {byPage&&source?<Suspense fallback={<p>正在绘制页面…</p>}><PdfSheet url={source.url} page={index+1} zoom={zoom}/></Suspense>:<Latex src={p.text}/>}</div></article>
+        {bilingual && <article className="page-translation"><h3>中文译文 · {p.title}</h3>{translations[p.id]?<div onMouseUp={e=>capture(e.currentTarget,"译文摘录")} onKeyUp={e=>capture(e.currentTarget,"译文摘录")}><Latex src={translations[p.id]}/></div>:
+        <button disabled={!!busy||!p.text.trim()} onClick={()=>model("translate")}>{busy==="translate"?"翻译中…":byPage?"翻译本页":"翻译本段"}</button>}{aid&&<p><a href={"https://hjfy.top/arxiv/"+aid} target="_blank" rel="noreferrer">查看幻觉翻译全文 ↗</a></p>}</article>}</div>
       <footer>{p.source} · {p.title}</footer>
-      {clip && <button onClick={()=>setPane("notes")}>用选区写笔记</button>}
-      </section><aside className="study-side">
-      <nav><button aria-pressed={pane==="ask"} onClick={()=>setPane("ask")}>段落问答</button><button aria-pressed={pane==="notes"} onClick={()=>setPane("notes")}>书架笔记 · {notes.length}</button></nav>
-      {pane==="ask"?<><label>围绕本段提问<textarea value={question} maxLength={3000} onChange={e=>setQuestion(e.target.value)} placeholder="这个结论依赖哪些假设？"/></label>
+      {clip && <button onClick={()=>{setPane("notes");setSide(true);}}>用选区写笔记</button>}
+      </section>{side && <aside className="study-side">
+      <nav><button aria-pressed={pane==="ask"} onClick={()=>setPane("ask")}>{byPage?"本页问答":"段落问答"}</button><button aria-pressed={pane==="notes"} onClick={()=>setPane("notes")}>书架笔记 · {notes.length}</button></nav>
+      {pane==="ask"?<><label>{byPage?"围绕本页提问":"围绕本段提问"}<textarea value={question} maxLength={3000} onChange={e=>setQuestion(e.target.value)} placeholder="这个结论依赖哪些假设？"/></label>
         {clip?.passage===p.id && <small>提问附带选区：{clip.text.slice(0,80)} <button onClick={()=>setClip(null)}>移除</button></small>}
         <button disabled={!question.trim()||!!busy} onClick={()=>model("ask")}>{busy==="ask"?"正在回答…":"发送问题"}</button>
         {currentTurns.map(turn=><Answer key={turn.id} turn={turn} onClip={startClip} capture={capture} onJump={jump}/>)}
@@ -115,8 +153,8 @@ export function CloseReading({paperId}:{paperId:string}) {
         <h3>写笔记</h3>{clip && <blockquote>{clip.text}<br/><button onClick={()=>setClip(null)}>移除摘录</button></blockquote>}
         <label>我的心得<textarea value={comment} maxLength={30000} onChange={e=>setComment(e.target.value)} placeholder="写下推导、疑问或自己的理解"/></label>
         <button disabled={saving||(!clip&&!comment.trim())} onClick={async()=>{if(await change("add",{passage:clip?.passage??p.id,kind:clip?.kind??"心得",excerpt:clip?.text??"",refs:clip?.refs??[],comment})){setClip(null);setComment("");}}}>保存到书架</button>
-        {groups.map(([section,title])=>{const ids=new Set(all.filter(x=>x.section===section).map(x=>x.id));const rows=notes.filter(n=>ids.has(n.passage)).sort((a,b)=>all.findIndex(x=>x.id===a.passage)-all.findIndex(x=>x.id===b.passage));
+        {groups.map(([section,title])=>{const ids=new Set(anchors.filter(x=>x.section===section).map(x=>x.id));const rows=notes.filter(n=>ids.has(n.passage)).sort((a,b)=>anchors.findIndex(x=>x.id===a.passage)-anchors.findIndex(x=>x.id===b.passage));
           return rows.length?<section key={section}><h3>{title}</h3>{rows.map(n=><NoteCard key={n.id} note={n} change={change} onJump={jump}/>)}</section>:null;})}
-      </>}</aside></div><p role="status">{notice}</p>
+      </>}</aside>}</div>:<p>暂无可读正文。</p>}</>}<p role="status">{notice}</p>
     </div>;
 }

@@ -54,3 +54,9 @@ npm run build
 段落问答将当前段落、选区及最多三段关键词匹配的相关原文发送到配置的服务。回答下的编号可返回所提供的段落。勾选问题或解答后可摘入笔记，也可以在正文、译文、问题或答案中划选一部分文字，补充心得后保存。书架中的「书架笔记」按论文、章节和段落顺序展示摘录，可编辑心得和返回原文。笔记存储于本地书架目录中的 SQLite 数据库。问答历史和译文在本次精读页面内保留，需要长期保存的内容可加入笔记。API 密钥仅在内存中保留。
 
 精读的批注摘录与章节组织参考 [Zotero Reader](https://github.com/zotero/reader) 和 [Zotero Better Notes](https://github.com/windingwind/zotero-better-notes)，回答附原文片段参考 [PaperQA](https://github.com/Future-House/paper-qa)，双语对照参考 [PDFMathTranslate](https://github.com/PDFMathTranslate/PDFMathTranslate)。
+
+### 按原版页码精读
+
+精读默认打开原版 PDF，可翻页、跳页、缩放和划选原文。上传文件使用本地原件，已有 arXiv 编号的内置论文首次打开时下载并缓存原件。PDF.js 在浏览器渲染原始版面，当前页的文字层用于按页翻译和提问。「章节文本」可继续阅读原有段落，旧笔记仍按原段落定位。新建页笔记使用 PDF 页码定位。
+
+精读页参照 [vibe-reader](https://github.com/XBsleepy/vibe-reader) 提供三类站外资源。幻觉翻译和 alphaXiv 通过已知 arXiv 编号（或首页可识别的 arXiv 戳记）打开对应论文；Google Scholar 按标题和第一作者查询。站内「翻译本页」使用用户配置的模型。外部译文的覆盖取决于幻觉翻译服务。

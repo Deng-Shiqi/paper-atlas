@@ -43,6 +43,34 @@ def download(link):
     return data, aid
 
 
+def page_source(paper_id):
+    """Use the shelf's original file or cache the arXiv copy on first use."""
+    from pypdf import PdfReader
+    if not isinstance(paper_id, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,160}", paper_id):
+        raise ValueError("无效的论文编号")
+    cached = STORE/"page-index"/(paper_id+".json")
+    pdf = STORE/"originals"/(paper_id+".pdf")
+    if pdf.is_file() and cached.is_file():
+        return json.loads(cached.read_text())
+    if not pdf.is_file():
+        book = next((p for p in json.loads((STORE/"index.json").read_text()) if p["id"] == paper_id), None)
+        if not book or not book.get("arxiv"):
+            raise ValueError("书架中没有这篇论文的原版 PDF，可继续使用章节文本。")
+        data, _ = download(book["arxiv"])
+        if not data.startswith(b"%PDF-"):
+            raise ValueError("arXiv 暂未返回可用的 PDF。")
+        with NamedTemporaryFile(dir=pdf.parent,delete=False) as f:
+            f.write(data)
+        Path(f.name).replace(pdf)
+    with pdf.open("rb") as stream:
+        reader = PdfReader(stream)
+        pages = [page.extract_text() or "" for page in reader.pages]
+    result = {"url":"/data/originals/"+pdf.name, "pages":pages}
+    cached.parent.mkdir(exist_ok=True)
+    write_json(cached,result)
+    return result
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self,*args,**kwargs):
         super().__init__(*args,directory=str(ROOT/"dist"),**kwargs)
@@ -74,20 +102,22 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
-        if self.path not in ("/api/analyze", "/api/notes", "/api/model"):
+        if self.path not in ("/api/analyze", "/api/notes", "/api/model", "/api/pages"):
             return self.reply(404,{"error":"未知接口"})
         origin = self.headers.get("Origin")
         if origin and urlsplit(origin).netloc != self.headers.get("Host"):
             return self.reply(403,{"error":"请从本机阅读器提交"})
         try:
             length = int(self.headers.get("Content-Length",0))
-            if self.path in ("/api/notes", "/api/model"):
+            if self.path in ("/api/notes", "/api/model", "/api/pages"):
                 if (self.headers.get_content_type() != "application/json" or not 0 < length <= 512000
                     or urlsplit("//"+self.headers.get("Host","")).hostname not in {"localhost","127.0.0.1","::1"}):
                     return self.reply(400,{"error":"请通过本机服务提交 JSON 请求"})
                 data = json.loads(self.rfile.read(length))
                 if not isinstance(data,dict):
                     raise ValueError("请求格式不正确")
+                if self.path == "/api/pages":
+                    return self.reply(200,page_source(data.get("paper")))
                 result = notes(STORE,data) if self.path == "/api/notes" else complete(data)
                 return self.reply(200,result)
             if not 0 < length <= LIMIT:

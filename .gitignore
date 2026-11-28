@@ -7,3 +7,5 @@ __pycache__/
 
 .atlas-library/
 .env
+
+/public/pdfjs-assets/
