@@ -22,7 +22,13 @@ def extract_pdf(data, filename, arxiv=None):
             raise ValueError("请先解除 PDF 的打开密码。")
         if len(pdf.pages) > 500:
             raise ValueError("单篇论文最多支持 500 页。")
-        pages = [page.extract_text() or "" for page in pdf.pages]
+        title_candidates = []
+        def collect_title(text, cm, tm, font, size):
+            text = " ".join(text.split())
+            if 4 <= len(text) <= 300 and not text.casefold().startswith(("arxiv:", "doi:", "http")):
+                title_candidates.append((size, text))
+        pages = [page.extract_text(visitor_text=collect_title if i == 0 else None) or ""
+                 for i, page in enumerate(pdf.pages)]
         meta = pdf.metadata
     except ValueError:
         raise
@@ -33,7 +39,8 @@ def extract_pdf(data, filename, arxiv=None):
     lines = []
     starts = []
     first_line = next(l.strip() for text in pages for l in text.splitlines() if l.strip())
-    title = (meta.title if meta else None) or first_line or filename
+    visual_title = max(title_candidates, key=lambda item: item[0])[1] if title_candidates else first_line
+    title = (meta.title if meta else None) or visual_title or filename
     key = "pdf-" + hashlib.sha256(data).hexdigest()[:24]
     report = Report(paper=PaperMeta(id=key, title=str(title), authors=[meta.author] if meta and meta.author else [],
                                     arxiv_id=arxiv, main_file="PDF 提取文本", mode="structure"),
