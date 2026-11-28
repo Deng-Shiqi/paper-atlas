@@ -59,4 +59,6 @@ npm run build
 
 精读默认打开原版 PDF，可翻页、跳页、缩放和划选原文。上传文件使用本地原件，已有 arXiv 编号的内置论文首次打开时下载并缓存原件。PDF.js 在浏览器渲染原始版面，当前页的文字层用于按页翻译和提问。「章节文本」可继续阅读原有段落，旧笔记仍按原段落定位。新建页笔记使用 PDF 页码定位。
 
-精读页参照 [vibe-reader](https://github.com/XBsleepy/vibe-reader) 提供三类站外资源。幻觉翻译和 alphaXiv 通过已知 arXiv 编号（或首页可识别的 arXiv 戳记）打开对应论文；Google Scholar 按标题和第一作者查询。站内「翻译本页」使用用户配置的模型。外部译文的覆盖取决于幻觉翻译服务。
+点击「幻觉翻译」在精读页内并排查看原版和译版 PDF。服务按论文的 arXiv 编号和可识别的版本获取公开译本；每次翻动原文，右栏随之翻页。译本重新排版时，可以在右栏校准译文页码，之后按校准偏移继续联动。公开预览会标明可读页数；超出范围或没有译本时，可在右栏切到「我的 API」翻译当前原文页。alphaXiv 和 Google Scholar 保留论文资源入口。
+
+两侧 PDF 均可用触控板或触屏双指连续缩放、平移，点击「复位」恢复初始宽度。译文获取参考 [HJFY 分屏阅读器](https://github.com/Infinity4B/zotero-hjfy-split-reader)，论文资源入口参考 [vibe-reader](https://github.com/XBsleepy/vibe-reader)。

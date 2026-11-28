@@ -12,6 +12,7 @@ from urllib.parse import unquote, urlsplit
 from urllib.request import Request, urlopen
 
 from library import DATA, catalogue, write_json
+from reader.hjfy import translation
 from reader.pdf import extract_pdf
 from reader.study import complete, notes
 
@@ -78,7 +79,7 @@ class Handler(SimpleHTTPRequestHandler):
     def translate_path(self,path):
         base = Path(super().translate_path(path))
         parts = base.relative_to(ROOT/"dist").parts
-        if parts[:1] == ("data",) and (parts[1:2] in (("papers",), ("originals",)) or parts[1:] == ("index.json",)):
+        if parts[:1] == ("data",) and (parts[1:2] in (("papers",), ("originals",), ("translations",)) or parts[1:] == ("index.json",)):
             local = STORE.joinpath(*parts[1:])
             if local.is_file():
                 return str(local)
@@ -102,20 +103,25 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
-        if self.path not in ("/api/analyze", "/api/notes", "/api/model", "/api/pages"):
+        if self.path not in ("/api/analyze", "/api/notes", "/api/model", "/api/pages", "/api/hjfy"):
             return self.reply(404,{"error":"未知接口"})
         origin = self.headers.get("Origin")
         if origin and urlsplit(origin).netloc != self.headers.get("Host"):
             return self.reply(403,{"error":"请从本机阅读器提交"})
         try:
             length = int(self.headers.get("Content-Length",0))
-            if self.path in ("/api/notes", "/api/model", "/api/pages"):
+            if self.path in ("/api/notes", "/api/model", "/api/pages", "/api/hjfy"):
                 if (self.headers.get_content_type() != "application/json" or not 0 < length <= 512000
                     or urlsplit("//"+self.headers.get("Host","")).hostname not in {"localhost","127.0.0.1","::1"}):
                     return self.reply(400,{"error":"请通过本机服务提交 JSON 请求"})
                 data = json.loads(self.rfile.read(length))
                 if not isinstance(data,dict):
                     raise ValueError("请求格式不正确")
+                if self.path == "/api/hjfy":
+                    aid = data.get("arxiv")
+                    if not isinstance(aid,str) or not ARXIV.fullmatch(aid):
+                        raise ValueError("缺少有效的 arXiv 编号。")
+                    return self.reply(200,translation(STORE,aid))
                 if self.path == "/api/pages":
                     return self.reply(200,page_source(data.get("paper")))
                 result = notes(STORE,data) if self.path == "/api/notes" else complete(data)

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { evidence, passages, type Passage } from "../lib/passages";
 import { usePaper } from "./context";
+import { HjfyPane } from "./HjfyPane";
 import { Latex } from "./Latex";
 import "./close-reading.css";
 
@@ -61,7 +62,7 @@ export function CloseReading({paperId}:{paperId:string}) {
   const original=useMemo(()=>passages(report),[report]);
   const [source,setSource]=useState<PageSource>();
   const [pageError,setPageError]=useState(""),[retry,setRetry]=useState(0);
-  const [textMode,setTextMode]=useState(false),[zoom,setZoom]=useState(1);
+  const [textMode,setTextMode]=useState(false),[translateWith,setTranslateWith]=useState<"hjfy"|"api">("hjfy");
   const [side,setSide]=useState(new URLSearchParams(location.hash.split("?")[1]).has("notes"));
   useEffect(()=>{
     let live=true;
@@ -113,13 +114,14 @@ export function CloseReading({paperId}:{paperId:string}) {
     } catch(e){setNotice(String(e));} finally{setBusy("");}
   }
   const stamp=source?.pages[0]?.match(/\barXiv:\s*((?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?\/\d{7})(?:v\d+)?)\s*\[/i);
-  const aid=report.paper.arxiv_id || stamp?.[1];
+  const aid=stamp?.[1] || report.paper.arxiv_id;
+  const hjfy=byPage && !!aid && translateWith==="hjfy";
   const scholar=new URLSearchParams({title:report.paper.title.replace(/\$/g,"")});
   if(report.paper.authors[0])scholar.set("author",report.paper.authors[0]);
   const currentTurns=turns.filter(t=>t.refs[0].id===p?.id);
   return <div className="study"><header className="study-head"><h2>{report.paper.title.replace(/\$/g,"")}</h2>
     <nav className="paper-resources" aria-label="论文外部资源">{aid && <>
-      <a href={"https://hjfy.top/arxiv/"+aid} target="_blank" rel="noreferrer">幻觉翻译 ↗</a>
+      <button onClick={()=>{setBilingual(true);setTextMode(false);if(!byPage)setIndex(0);setTranslateWith("hjfy");}}>幻觉翻译</button>
       <a href={"https://www.alphaxiv.org/abs/"+aid} target="_blank" rel="noreferrer">alphaXiv ↗</a></>}
       <a href={"https://scholar.google.com/scholar_lookup?"+scholar} target="_blank" rel="noreferrer">Google Scholar ↗</a></nav></header>
     <div className="reader-tools"><button aria-pressed={bilingual} onClick={()=>setBilingual(!bilingual)}>中英对照</button>
@@ -135,12 +137,13 @@ export function CloseReading({paperId}:{paperId:string}) {
       <button disabled={!index} onClick={()=>setIndex(index-1)}>{byPage?"上一页":"上一段"}</button>
       <select aria-label={byPage?"跳转页码":"跳转段落"} value={p.id} onChange={e=>jump(e.target.value)}>{all.map((x,i)=><option key={x.id} value={x.id}>{byPage?x.title+" / "+all.length:(i+1)+" · "+x.title}</option>)}</select>
       <button disabled={index>=all.length-1} onClick={()=>setIndex(index+1)}>{byPage?"下一页":"下一段"}</button>
-      {byPage&&<select aria-label="页面缩放" value={zoom} onChange={e=>setZoom(Number(e.target.value))}><option value="1">适合宽度</option><option value="1.25">放大 125%</option><option value="1.5">放大 150%</option></select>}</div>
+      </div>
       <div className={bilingual?"study-columns":"study-columns single"}><article>
         <div onMouseUp={e=>capture(e.currentTarget,"原文摘录")} onKeyUp={e=>capture(e.currentTarget,"原文摘录")}>
-          {byPage&&source?<Suspense fallback={<p>正在绘制页面…</p>}><PdfSheet url={source.url} page={index+1} zoom={zoom}/></Suspense>:<Latex src={p.text}/>}</div></article>
-        {bilingual && <article className="page-translation"><h3>中文译文 · {p.title}</h3>{translations[p.id]?<div onMouseUp={e=>capture(e.currentTarget,"译文摘录")} onKeyUp={e=>capture(e.currentTarget,"译文摘录")}><Latex src={translations[p.id]}/></div>:
-        <button disabled={!!busy||!p.text.trim()} onClick={()=>model("translate")}>{busy==="translate"?"翻译中…":byPage?"翻译本页":"翻译本段"}</button>}{aid&&<p><a href={"https://hjfy.top/arxiv/"+aid} target="_blank" rel="noreferrer">查看幻觉翻译全文 ↗</a></p>}</article>}</div>
+          {byPage&&source?<Suspense fallback={<p>正在绘制页面…</p>}><PdfSheet url={source.url} page={index+1}/></Suspense>:<Latex src={p.text}/>}</div></article>
+        {bilingual && <article className="page-translation"><div className="translation-tabs">{byPage&&aid&&<button aria-pressed={hjfy} onClick={()=>setTranslateWith("hjfy")}>幻觉翻译</button>}<button aria-pressed={!hjfy} onClick={()=>setTranslateWith("api")}>我的 API</button></div>
+          {hjfy&&aid?<div onMouseUp={e=>capture(e.currentTarget,"幻觉译文摘录")} onKeyUp={e=>capture(e.currentTarget,"幻觉译文摘录")}><HjfyPane key={aid} aid={aid} page={index+1}/></div>:<><h3>中文译文 · {p.title}</h3>{translations[p.id]?<div onMouseUp={e=>capture(e.currentTarget,"译文摘录")} onKeyUp={e=>capture(e.currentTarget,"译文摘录")}><Latex src={translations[p.id]}/></div>:
+        <button disabled={!!busy||!p.text.trim()} onClick={()=>model("translate")}>{busy==="translate"?"翻译中…":byPage?"翻译本页":"翻译本段"}</button>}</>}</article>}</div>
       <footer>{p.source} · {p.title}</footer>
       {clip && <button onClick={()=>{setPane("notes");setSide(true);}}>用选区写笔记</button>}
       </section>{side && <aside className="study-side">
