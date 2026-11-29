@@ -1,4 +1,5 @@
-import { api, type Note } from "../lib/studyApi";
+import { api, hasStudyService, type Note } from "../lib/studyApi";
+import { PublicReading } from "./PublicReading";
 import { NoteCard } from "./NoteCard";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { lastPage, rememberPage } from "../lib/readingPosition";
@@ -45,6 +46,14 @@ function Answer({turn,onClip,onJump,capture}:{turn:Turn;onClip:(clip:Clip)=>void
 export function CloseReading({paperId}:{paperId:string}) {
   const {report}=usePaper();
   const original=useMemo(()=>passages(report),[report]);
+  const [local, setLocal] = useState<boolean>();
+  useEffect(() => {
+    const controller = new AbortController();
+    hasStudyService(controller.signal).then(available => {
+      if (!controller.signal.aborted) setLocal(available);
+    });
+    return () => controller.abort();
+  }, [paperId]);
   const [source,setSource]=useState<PageSource>();
   const [pageError,setPageError]=useState(""),[retry,setRetry]=useState(0);
   const [anchor]=useState(()=>new URLSearchParams(location.hash.split("?")[1]).get("anchor")??"");
@@ -53,11 +62,12 @@ export function CloseReading({paperId}:{paperId:string}) {
   const [side,setSide]=useState(new URLSearchParams(location.hash.split("?")[1]).has("notes"));
   useEffect(()=>{
     let live=true;
+    if (!local) return;
     setPageError("");
     api<PageSource>("pages",{paper:paperId}).then(result=>{if(live)setSource(result);})
-      .catch(e=>{if(live)setPageError(String(e));});
+      .catch(e=>{if(live)setPageError(e instanceof Error ? e.message : String(e));});
     return ()=>{live=false;};
-  },[paperId,retry]);
+  },[local,paperId,retry]);
   const pages=useMemo<Passage[]>(()=>source?.pages.map((text,i)=>({
     id:"pdf-page-"+(i+1),section:"pdf-page-"+(i+1),title:"第 "+(i+1)+" 页",source:"原版 PDF",text
   }))??[],[source]);
@@ -71,7 +81,7 @@ export function CloseReading({paperId}:{paperId:string}) {
   useEffect(()=>{
     if(byPage)rememberPage(paperId,index+1);
   },[paperId,byPage,index]);
-  const [bilingual,setBilingual]=useState(false),[settings,setSettings]=useState(false);
+  const [bilingual,setBilingual]=useState(true),[settings,setSettings]=useState(false);
   const [translations,setTranslations]=useState<Record<string,string>>({}),[turns,setTurns]=useState<Turn[]>([]);
   const [question,setQuestion]=useState(""),[notes,setNotes]=useState<Note[]>([]),[pane,setPane]=useState<"ask"|"notes">(
     new URLSearchParams(location.hash.split("?")[1]).has("notes")?"notes":"ask");
@@ -79,7 +89,8 @@ export function CloseReading({paperId}:{paperId:string}) {
   const [saving,setSaving]=useState(false);
   const p=all[index]??all[0];
   const groups=useMemo(()=>Array.from(new Map(anchors.map(x=>[x.section,x.title])).entries()),[anchors]);
-  useEffect(()=>{let live=true;api<Note[]>("notes",{action:"list",paper:paperId}).then(n=>{if(live)setNotes(n);}).catch(e=>{if(live)setNotice(String(e));});return()=>{live=false;};},[paperId]);
+  const [noteError,setNoteError]=useState("");
+  useEffect(()=>{if(!local || !side)return;let live=true;setNoteError("");api<Note[]>("notes",{action:"list",paper:paperId}).then(n=>{if(live)setNotes(n);}).catch(e=>{if(live)setNoteError(e instanceof Error ? e.message : String(e));});return()=>{live=false;};},[local,side,paperId]);
   function jump(id:string) {const n=pages.findIndex(x=>x.id===id);if(n>=0){setTextMode(false);setPdfIndex(n);return;} const other=original.findIndex(x=>x.id===id);if(other>=0){setTextMode(true);setTextIndex(other);}}
   function startClip(value:Clip) {setClip(value);setPane("notes");setSide(true);}
   function capture(el:HTMLElement,kind:string,refs?:string[]) {
@@ -113,20 +124,22 @@ export function CloseReading({paperId}:{paperId:string}) {
   const scholar=new URLSearchParams({title:report.paper.title.replace(/\$/g,"")});
   if(report.paper.authors[0])scholar.set("author",report.paper.authors[0]);
   const currentTurns=turns.filter(t=>t.refs[0].id===p?.id);
+  if (local === undefined) return <p role="status">正在打开中英对照…</p>;
+  if (!local) return <PublicReading paperId={paperId} passages={original} anchor={anchor}/>;
   return <div className="study"><header className="study-head"><h2>{report.paper.title.replace(/\$/g,"")}</h2>
     <nav className="paper-resources" aria-label="论文外部资源">{aid && <>
       <button onClick={()=>{setBilingual(true);setTextMode(false);setTranslateWith("hjfy");}}>幻觉翻译</button>
       <a href={"https://www.alphaxiv.org/abs/"+aid} target="_blank" rel="noreferrer">alphaXiv ↗</a></>}
       <a href={"https://scholar.google.com/scholar_lookup?"+scholar} target="_blank" rel="noreferrer">Google Scholar ↗</a></nav></header>
     <div className="reader-tools"><button aria-pressed={bilingual} onClick={()=>setBilingual(!bilingual)}>中英对照</button>
-      <button aria-pressed={side} onClick={()=>setSide(!side)}>问答与笔记 · {notes.length}</button>
+      <button aria-pressed={side} onClick={()=>setSide(!side)}>问答与笔记{side ? " · "+notes.length : ""}</button>
       {clip&&clip.passage===p?.id&&<button onClick={()=>{setPane("notes");setSide(true);}}>摘录选区</button>}
       <button onClick={()=>setSettings(!settings)}>API 设置</button>
       {pages.length>0 && <button onClick={()=>setTextMode(!textMode)}>{byPage?"章节文本":"返回原版 PDF"}</button>}
     </div>
     {settings && <Settings onDone={()=>{setSettings(false);setNotice("API 设置已应用");}}/>}
     {!source&&!textMode&&!pageError ? <p role="status">正在打开原版 PDF… <button onClick={()=>setTextMode(true)}>先读章节文本</button></p> : <>
-    {pageError && <p>{pageError} <button onClick={()=>setRetry(n=>n+1)}>重试加载原版</button></p>}
+    {pageError && <p>{pageError} <button onClick={()=>setRetry(n=>n+1)}>重试加载原版</button> {aid && <a href={"https://hjfy.top/arxiv/"+aid} target="_blank" rel="noreferrer">在译站打开原版对照 ↗</a>}</p>}
     {p ? <div className={"study-grid"+(side?"":" reader-only")}><section className="study-text"><div className="study-controls">
       <button disabled={!index} onClick={()=>setIndex(index-1)}>{byPage?"上一页":"上一段"}</button>
       <select aria-label={byPage?"跳转页码":"跳转段落"} value={p.id} onChange={e=>jump(e.target.value)}>{all.map((x,i)=><option key={x.id} value={x.id}>{byPage?x.title+" / "+all.length:(i+1)+" · "+x.title}</option>)}</select>
@@ -141,6 +154,7 @@ export function CloseReading({paperId}:{paperId:string}) {
       <footer>{p.source} · {p.title}</footer>
       {clip && <button onClick={()=>{setPane("notes");setSide(true);}}>用选区写笔记</button>}
       </section>{side && <aside className="study-side">
+      {noteError && <p role="status">笔记加载失败。{noteError}</p>}
       <nav><button aria-pressed={pane==="ask"} onClick={()=>setPane("ask")}>{byPage?"本页问答":"段落问答"}</button><button aria-pressed={pane==="notes"} onClick={()=>setPane("notes")}>书架笔记 · {notes.length}</button></nav>
       {pane==="ask"?<><label>{byPage?"围绕本页提问":"围绕本段提问"}<textarea value={question} maxLength={3000} onChange={e=>setQuestion(e.target.value)} placeholder="这个结论依赖哪些假设？"/></label>
         {clip?.passage===p.id && <small>提问附带选区：{clip.text.slice(0,80)} <button onClick={()=>setClip(null)}>移除</button></small>}
@@ -152,6 +166,6 @@ export function CloseReading({paperId}:{paperId:string}) {
         <button disabled={saving||(!clip&&!comment.trim())} onClick={async()=>{if(await change("add",{passage:clip?.passage??p.id,kind:clip?.kind??"心得",excerpt:clip?.text??"",refs:clip?.refs??[],comment})){setClip(null);setComment("");}}}>保存到书架</button>
         {groups.map(([section,title])=>{const ids=new Set(anchors.filter(x=>x.section===section).map(x=>x.id));const rows=notes.filter(n=>ids.has(n.passage)).sort((a,b)=>anchors.findIndex(x=>x.id===a.passage)-anchors.findIndex(x=>x.id===b.passage));
           return rows.length?<section key={section}><h3>{title}</h3>{rows.map(n=><NoteCard key={n.id} note={n} change={change} onJump={jump}/>)}</section>:null;})}
-      </>}</aside>}</div>:<p>暂无可读正文。</p>}</>}<p role="status">{notice}</p>
+      </>}</aside>}</div>:<p>暂无可读正文。</p>}</>}{notice && <p role="status">{notice}</p>}
     </div>;
 }

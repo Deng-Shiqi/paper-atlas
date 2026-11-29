@@ -103,6 +103,11 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_GET(self):
+        if self.path == "/api/status":
+            return self.reply(200, {"service": "paper-atlas", "study": True})
+        return super().do_GET()
+
     def do_POST(self):
         if self.path not in ("/api/analyze", "/api/notes", "/api/model", "/api/pages", "/api/hjfy", "/api/page-translation"):
             return self.reply(404,{"error":"未知接口"})
